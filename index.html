@@ -1,0 +1,509 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>Dice Roller</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
+<style>
+  button,[role="button"],select,summary,input:not([type="checkbox"],[type="radio"]){min-height:2.75rem}
+  *{box-sizing:border-box}
+  :root{
+    --bg:#eef0f7; --surface:#ffffff; --surface2:#f3f4fa; --text:#17182b; --muted:#62677d; --line:#dde0ee;
+    --accent:#6c3ce9; --accent2:#8b5cf6; --gold:#f59e0b; --gold-bg:#fff3d6; --gold-text:#3a2400;
+    --shadow:0 20px 50px rgba(38,28,92,.18); --radius:22px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{--bg:#0e0f1a;--surface:#17182a;--surface2:#1f2036;--text:#f2f2fb;--muted:#a3a6bd;--line:#2c2e4a;--gold-bg:#3a2c07;--gold-text:#ffe9a8;--shadow:0 20px 50px rgba(0,0,0,.45)}
+  }
+  html,body{margin:0;padding:0}
+  body{font-family:"Nunito",system-ui,-apple-system,Segoe UI,sans-serif;background:radial-gradient(700px 420px at 15% -5%,rgba(124,58,237,.16),transparent 60%),radial-gradient(600px 400px at 95% 10%,rgba(245,158,11,.12),transparent 60%),var(--bg);color:var(--text);padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
+  .wrap{max-width:680px;margin:0 auto;padding:22px 18px 36px}
+  .intro{text-align:center;margin:6px 0 4px}
+  .intro h1{font-family:"Baloo 2",cursive;font-size:clamp(2rem,6vw,2.9rem);line-height:1;margin:0;font-weight:800;letter-spacing:-.02em}
+  .intro h1 span{color:var(--accent)}
+  .stage{background:var(--surface);border:1px solid var(--line);border-radius:28px;box-shadow:var(--shadow);padding:22px 20px 24px;margin-top:20px;text-align:center;position:relative;overflow:hidden}
+  .stage::before{content:"";position:absolute;inset:0;background:radial-gradient(420px 200px at 50% 0%,rgba(124,58,237,.10),transparent 70%);pointer-events:none}
+
+  /* 3D die stage */
+  .die-scene{width:248px;height:248px;margin:0 auto;position:relative;display:grid;place-items:center}
+  .die-shadow{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:118px;height:18px;background:rgba(20,16,50,.24);filter:blur(10px);border-radius:50%;transition:width .25s,opacity .25s;z-index:0}
+  #dieCanvasWrap{width:228px;height:228px;position:relative;z-index:1;display:grid;place-items:center}
+  #dieCanvasWrap canvas{display:block;width:228px!important;height:228px!important}
+  .die-fallback{width:148px;height:148px;border-radius:26px;background:linear-gradient(145deg,#f8f2e0,#eadfc0 55%,#dccda4);display:grid;place-items:center;color:#57402a;font-family:"Baloo 2",cursive;font-size:3.4rem;font-weight:800;box-shadow:0 18px 30px rgba(120,95,40,.30)}
+  .result{min-height:92px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:4px;margin-top:6px}
+  .result-label{font-size:.82rem;letter-spacing:.12em;text-transform:uppercase;font-weight:800;color:var(--muted)}
+  .result-main{font-family:"Baloo 2",cursive;font-size:clamp(1.4rem,4.7vw,1.88rem);font-weight:800;line-height:1.15;text-align:center}
+  .result-main em{font-style:normal;color:var(--accent)}
+  .result-sub{color:var(--muted);font-weight:700;font-size:.92rem;text-align:center;min-height:1.3em;padding:0 8px;line-height:1.45}
+  /* THE WINNER — big, bright, impossible to miss */
+  .result-sub.is-winner{
+    width:100%;max-width:520px;margin-top:10px;
+    font-family:"Baloo 2",cursive;font-weight:800;
+    font-size:clamp(1.55rem,5.8vw,2.2rem);line-height:1.12;letter-spacing:-.01em;
+    color:var(--gold-text);background:linear-gradient(135deg,#ffe29a,var(--gold-bg) 55%,#ffd166);
+    border:3px solid var(--gold);border-radius:18px;padding:15px 17px 13px;
+    box-shadow:0 14px 30px rgba(245,158,11,.28);
+  }
+  @media (prefers-color-scheme: dark){
+    .result-sub.is-winner{background:linear-gradient(135deg,#4a3608,#3a2c07 60%,#57420c);box-shadow:0 14px 30px rgba(0,0,0,.35)}
+  }
+  .result-sub.is-winner::before{content:"★  THE PICK  ★";display:block;font-family:"Nunito",sans-serif;font-size:.72rem;letter-spacing:.18em;font-weight:900;opacity:.75;margin-bottom:6px}
+  .stage.celebrate .result-sub.is-winner{animation:winnerIn .5s cubic-bezier(.2,1.4,.4,1)}
+  @keyframes winnerIn{0%{transform:scale(.92);opacity:.4}100%{transform:scale(1);opacity:1}}
+
+  .burst{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+  .spark{position:absolute;left:50%;top:34%;width:9px;height:9px;border-radius:50%;background:var(--gold);opacity:0}
+  .stage.celebrate .spark{animation:spark .7s ease-out forwards}
+  @keyframes spark{0%{opacity:1;transform:translate(0,0) scale(1)}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.4)}}
+  .stage.rolling .die-fallback{animation:fallbackTumble .16s ease-in-out infinite alternate}
+  @keyframes fallbackTumble{0%{transform:rotate(-8deg) translateY(0)}100%{transform:rotate(8deg) translateY(-12px)}}
+  @keyframes fallbackTumbleCalm{0%{transform:rotate(-2deg)}100%{transform:rotate(2deg) translateY(-3px)}}
+
+  .roll-btn{margin-top:14px;width:100%;max-width:340px;border:0;cursor:pointer;border-radius:999px;padding:15px 22px;background:linear-gradient(135deg,var(--accent),#9333ea);color:#fff;font-family:"Baloo 2",cursive;font-size:1.3rem;font-weight:800;box-shadow:0 12px 24px rgba(108,60,233,.35);display:inline-flex;align-items:center;justify-content:center;gap:10px}
+  .roll-btn:active{transform:scale(.98)} .roll-btn:disabled{opacity:.65;cursor:wait}
+  .roll-btn svg{width:24px;height:24px;flex:none}
+  .hint{margin-top:10px;color:var(--muted);font-size:.82rem;font-weight:600}
+
+  .panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:18px;margin-top:16px}
+  .panel h2{font-family:"Baloo 2",cursive;font-size:1.05rem;margin:0 0 12px}
+  .dice-row{display:flex;flex-wrap:wrap;gap:8px}
+  .dice-chip{flex:1 1 68px;border:2px solid var(--line);background:var(--surface2);color:var(--text);border-radius:14px;padding:10px 6px;cursor:pointer;font-family:"Baloo 2",cursive;font-weight:800;font-size:1rem;min-height:52px}
+  .dice-chip small{display:block;font-family:"Nunito",sans-serif;font-size:.68rem;font-weight:800;color:var(--muted);letter-spacing:.04em}
+  .dice-chip.active{border-color:var(--accent);background:var(--accent);color:#fff}
+  .dice-chip.active small{color:rgba(255,255,255,.85)}
+  .custom-row{display:flex;gap:10px;align-items:stretch;margin-top:12px;flex-wrap:wrap}
+  .custom-row label{flex:1 1 180px;display:flex;flex-direction:column;gap:6px;font-weight:800;font-size:.85rem}
+  .custom-row input[type=number]{width:100%;border:2px solid var(--line);background:var(--surface2);color:var(--text);border-radius:12px;padding:10px 12px;font:inherit;font-weight:800;font-size:1rem}
+  .custom-row input[type=range]{flex:2 1 200px;accent-color:var(--accent);align-self:center;min-height:44px}
+  textarea{width:100%;border:2px solid var(--line);background:var(--surface2);color:var(--text);border-radius:14px;padding:12px;font:inherit;font-weight:600;min-height:104px;resize:vertical;line-height:1.5}
+  textarea::placeholder{color:var(--muted)}
+  .list-meta{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:8px;flex-wrap:wrap}
+  .list-meta span{color:var(--muted);font-weight:700;font-size:.86rem}
+  .ghost-btn{border:2px solid var(--line);background:transparent;color:var(--text);border-radius:999px;padding:8px 14px;font:inherit;font-weight:800;cursor:pointer;min-height:40px}
+  ol.picks{margin:12px 0 0;padding:0;list-style:none;display:grid;gap:6px}
+  ol.picks li{display:flex;gap:10px;align-items:center;background:var(--surface2);border:2px solid transparent;border-radius:12px;padding:9px 12px;font-weight:700}
+  ol.picks li .n{flex:none;width:28px;height:28px;border-radius:50%;background:var(--line);display:grid;place-items:center;font-family:"Baloo 2",cursive;font-weight:800;font-size:.9rem}
+  ol.picks li.winner{border-color:var(--gold);background:rgba(245,158,11,.16);font-size:1.05rem}
+  ol.picks li.winner .n{background:var(--gold);color:#231a00}
+  .history{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+  .h-chip{min-width:44px;height:44px;padding:6px 10px;border-radius:12px;background:var(--surface2);border:1px solid var(--line);display:grid;place-items:center;font-family:"Baloo 2",cursive;font-weight:800}
+  .h-chip:first-child{border-color:var(--accent);color:var(--accent)}
+  .empty{color:var(--muted);font-weight:600;font-size:.9rem}
+  @media (prefers-reduced-motion: reduce){.stage.celebrate .result-sub.is-winner,.stage.celebrate .spark{animation:none}.stage.rolling .die-fallback{animation-name:fallbackTumbleCalm;animation-duration:.3s}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="intro">
+    <h1>Roll the <span>dice</span></h1>
+  </div>
+
+  <section class="stage" id="stage" aria-live="polite">
+    <div class="burst" id="burst" aria-hidden="true"></div>
+    <div class="die-scene" aria-hidden="true">
+      <div id="dieCanvasWrap"><div class="die-fallback" id="dieFallback">?</div></div>
+      <div class="die-shadow" id="dieShadow"></div>
+    </div>
+    <div class="result">
+      <div class="result-label" id="resultLabel">Ready when you are</div>
+      <div class="result-main" id="resultMain">Tap Roll to start</div>
+      <div class="result-sub" id="resultSub"></div>
+    </div>
+    <button class="roll-btn" id="rollBtn" type="button">
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4" stroke="currentColor" stroke-width="2"/><circle cx="8.2" cy="8.2" r="1.6" fill="currentColor"/><circle cx="15.8" cy="8.2" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="8.2" cy="15.8" r="1.6" fill="currentColor"/><circle cx="15.8" cy="15.8" r="1.6" fill="currentColor"/></svg>
+      <span id="rollBtnText">Roll the dice</span>
+    </button>
+    <div class="hint">Press Space to roll again</div>
+  </section>
+
+  <section class="panel" aria-labelledby="diceTypeH">
+    <h2 id="diceTypeH">1. How many options?</h2>
+    <div class="dice-row" id="diceRow" role="group" aria-label="Dice type"></div>
+    <div class="custom-row">
+      <label>Custom number of sides
+        <input type="number" id="customSides" min="2" max="100" step="1" placeholder="e.g. 7" inputmode="numeric">
+      </label>
+      <input type="range" id="sidesRange" min="2" max="100" value="6" aria-label="Number of sides slider">
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="listH">
+    <h2 id="listH">2. Your numbered list <span style="color:var(--muted);font-family:Nunito,sans-serif;font-size:.82rem;font-weight:700">(optional)</span></h2>
+    <textarea id="listInput" aria-label="Your numbered list, one option per line"></textarea>
+    <div class="list-meta">
+      <span id="listCount">No list yet — rolling a plain D6</span>
+      <button class="ghost-btn" id="clearList" type="button">Clear list</button>
+    </div>
+    <ol class="picks" id="picksList"></ol>
+  </section>
+
+  <section class="panel" aria-labelledby="histH">
+    <h2 id="histH">Recent rolls</h2>
+    <div class="history" id="history"><span class="empty">Nothing rolled yet.</span></div>
+  </section>
+</div>
+
+<script>
+(function(){
+  var PRESETS=[4,6,8,10,12,20,100];
+  var sides=6, rolling=false, history=[], listItems=[], lastWinner=-1;
+  var stage=document.getElementById('stage');
+  var rollBtn=document.getElementById('rollBtn'), rollBtnText=document.getElementById('rollBtnText');
+  var resultLabel=document.getElementById('resultLabel'), resultMain=document.getElementById('resultMain'), resultSub=document.getElementById('resultSub');
+  var diceRow=document.getElementById('diceRow'), customSides=document.getElementById('customSides'), sidesRange=document.getElementById('sidesRange');
+  var listInput=document.getElementById('listInput'), listCount=document.getElementById('listCount'), picksList=document.getElementById('picksList');
+  var historyEl=document.getElementById('history'), burst=document.getElementById('burst');
+  var wrap3d=document.getElementById('dieCanvasWrap'), shadowEl=document.getElementById('dieShadow'), fallbackEl=document.getElementById('dieFallback');
+  var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  for(var i=0;i<14;i++){var s=document.createElement('span');s.className='spark';var a=(i/14)*Math.PI*2,d=70+Math.random()*70;s.style.setProperty('--dx',Math.cos(a)*d+'px');s.style.setProperty('--dy',Math.sin(a)*d+'px');if(i%3===0)s.style.background='var(--accent2)';burst.appendChild(s);}
+
+  function randomInt(max){var arr=new Uint32Array(1);crypto.getRandomValues(arr);return (arr[0]%max)+1;}
+  function effectiveSides(){return listItems.length>=2?listItems.length:sides;}
+  function showFace(v){ if(fallbackEl) fallbackEl.textContent=String(v); }
+
+  /* ---------- Shape logic: real dice to 20, D20 shape above ---------- */
+  function shapeInfo(n){
+    if(n>20) return {key:'d20', name:'Icosahedron', faces:20, note:'D20 shape for D'+n};
+    switch(n){
+      case 2: return {key:'coin', name:'Coin', faces:2, note:'2 sides'};
+      case 3: return {key:'prism3', name:'Triangular prism', faces:3, note:'3 sides'};
+      case 4: return {key:'tetra', name:'Tetrahedron', faces:4, note:'4 faces'};
+      case 6: return {key:'cube', name:'Cube', faces:6, note:'6 faces'};
+      case 8: return {key:'octa', name:'Octahedron', faces:8, note:'8 faces'};
+      case 10: return {key:'bipy5', name:'Pentagonal trapezohedron', faces:10, note:'10 faces'};
+      case 12: return {key:'dodeca', name:'Dodecahedron', faces:12, note:'12 faces'};
+      case 20: return {key:'icosa', name:'Icosahedron', faces:20, note:'20 faces'};
+      default:
+        if(n%2===0) return {key:'bipy'+(n/2), name:(n/2)+'-sided bipyramid', faces:n, note:n+' faces'};
+        return {key:'prism'+n, name:n+'-sided prism', faces:n, note:n+' sides'};
+    }
+  }
+
+  /* ---------- Three.js scene ---------- */
+  var threeOK = typeof THREE!=='undefined';
+  var scene,camera,renderer,mesh=null,edges=null,vel={x:.3,y:.4,z:.2},roll3d=false,bounceT=0,rollAmp=0.42,targetRot={x:-0.42,y:0.65,z:0.08},clockStart=Date.now();
+
+  function bipyramidGeometry(baseSides,radius,height){
+    var positions=[],indices=[];
+    positions.push(0,height,0); positions.push(0,-height,0);
+    var ringStart=2;
+    for(var i=0;i<baseSides;i++){var ang=(i/baseSides)*Math.PI*2;positions.push(Math.cos(ang)*radius,0,Math.sin(ang)*radius);}
+    for(var j=0;j<baseSides;j++){var cur=ringStart+j,nxt=ringStart+((j+1)%baseSides);indices.push(0,cur,nxt);indices.push(1,nxt,cur);}
+    var g=new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+    g.setIndex(indices); g.computeVertexNormals(); return g;
+  }
+  function geometryFor(n){
+    var info=shapeInfo(n), key=info.key;
+    if(key==='tetra') return new THREE.TetrahedronGeometry(1.22);
+    if(key==='cube') return new THREE.BoxGeometry(1.55,1.55,1.55);
+    if(key==='octa') return new THREE.OctahedronGeometry(1.28);
+    if(key==='dodeca') return new THREE.DodecahedronGeometry(1.22);
+    if(key==='icosa'||key==='d20') return new THREE.IcosahedronGeometry(1.28);
+    if(key==='coin') return new THREE.CylinderGeometry(1.15,1.15,0.34,36);
+    if(key.indexOf('bipy')===0){var b=parseInt(key.slice(4),10)||5; return bipyramidGeometry(b,1.05,1.22);}
+    if(key.indexOf('prism')===0){var p=parseInt(key.slice(5),10)||6; return new THREE.CylinderGeometry(1.08,1.08,1.05,p);}
+    return new THREE.IcosahedronGeometry(1.28);
+  }
+  /* ---------- Bone material + numbers printed on the faces ---------- */
+  var boneTex=null, boneBump=null;
+  function makeBoneTexture(){
+    var S=512;
+    var c=document.createElement('canvas'); c.width=c.height=S; var x=c.getContext('2d');
+    // aged ivory base with a faint warm-to-cool drift
+    var base=x.createLinearGradient(0,0,S,S);
+    base.addColorStop(0,'#f6efdc'); base.addColorStop(.5,'#f1e7cd'); base.addColorStop(1,'#f4ecd7');
+    x.fillStyle=base; x.fillRect(0,0,S,S);
+    // large soft mottling — the cloudy patches real bone/ivory has
+    for(var i=0;i<70;i++){
+      var gx=Math.random()*S, gy=Math.random()*S, r=30+Math.random()*130;
+      var g=x.createRadialGradient(gx,gy,0,gx,gy,r);
+      var tone=Math.random()<.55?'198,172,124':'255,252,238';
+      g.addColorStop(0,'rgba('+tone+','+(0.05+Math.random()*0.10)+')'); g.addColorStop(1,'rgba('+tone+',0)');
+      x.fillStyle=g; x.beginPath(); x.arc(gx,gy,r,0,7); x.fill();
+    }
+    // faint amber age stains
+    for(var a=0;a<10;a++){
+      var ax=Math.random()*S, ay=Math.random()*S, ar=14+Math.random()*46;
+      var ag=x.createRadialGradient(ax,ay,0,ax,ay,ar);
+      ag.addColorStop(0,'rgba(176,138,74,'+(0.05+Math.random()*0.07)+')'); ag.addColorStop(1,'rgba(176,138,74,0)');
+      x.fillStyle=ag; x.beginPath(); x.arc(ax,ay,ar,0,7); x.fill();
+    }
+    // fine grain speckle, two scales
+    for(var j=0;j<15000;j++){
+      x.fillStyle='rgba('+(115+Math.random()*85|0)+','+(90+Math.random()*65|0)+','+(50+Math.random()*45|0)+','+(Math.random()*0.10)+')';
+      var s=Math.random()<.93?1:2; x.fillRect(Math.random()*S,Math.random()*S,s,s);
+    }
+    for(var j2=0;j2<2600;j2++){
+      x.fillStyle='rgba(255,253,244,'+(Math.random()*0.12)+')';
+      x.fillRect(Math.random()*S,Math.random()*S,1,1);
+    }
+    // tiny pores — little pits scattered like real bone
+    for(var p=0;p<420;p++){
+      var px=Math.random()*S, py=Math.random()*S, pr=0.6+Math.random()*1.7;
+      x.fillStyle='rgba(96,74,44,'+(0.10+Math.random()*0.16)+')';
+      x.beginPath(); x.arc(px,py,pr,0,7); x.fill();
+      x.fillStyle='rgba(255,252,240,0.10)';
+      x.beginPath(); x.arc(px-pr*0.4,py-pr*0.5,pr*0.55,0,7); x.fill();
+    }
+    // hairline cracks and faint scratches
+    x.lineCap='round';
+    for(var k=0;k<9;k++){
+      var cx=Math.random()*S, cy=Math.random()*S, ang=Math.random()*Math.PI*2, len=20+Math.random()*70;
+      x.strokeStyle='rgba(110,86,50,'+(0.05+Math.random()*0.08)+')'; x.lineWidth=0.8;
+      x.beginPath(); x.moveTo(cx,cy);
+      var steps=4+(Math.random()*4|0);
+      for(var st=1;st<=steps;st++){ cx+=Math.cos(ang+(Math.random()-.5)*0.7)*(len/steps); cy+=Math.sin(ang+(Math.random()-.5)*0.7)*(len/steps); x.lineTo(cx,cy); }
+      x.stroke();
+    }
+    for(var sc=0;sc<26;sc++){
+      var sx=Math.random()*S, sy=Math.random()*S, sa=Math.random()*Math.PI*2, sl=6+Math.random()*34;
+      x.strokeStyle='rgba(120,96,58,'+(0.04+Math.random()*0.06)+')'; x.lineWidth=0.7;
+      x.beginPath(); x.moveTo(sx,sy); x.lineTo(sx+Math.cos(sa)*sl, sy+Math.sin(sa)*sl); x.stroke();
+    }
+    var t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.anisotropy=8; return t;
+  }
+  function makeBoneBump(){
+    // grayscale relief: pores dip, grain ripples — breaks up the flat "render" light
+    var S=512;
+    var c=document.createElement('canvas'); c.width=c.height=S; var x=c.getContext('2d');
+    x.fillStyle='#808080'; x.fillRect(0,0,S,S);
+    for(var i=0;i<50;i++){
+      var gx=Math.random()*S, gy=Math.random()*S, r=26+Math.random()*110;
+      var g=x.createRadialGradient(gx,gy,0,gx,gy,r);
+      var v=Math.random()<.5?96:160;
+      g.addColorStop(0,'rgba('+v+','+v+','+v+',0.20)'); g.addColorStop(1,'rgba('+v+','+v+','+v+',0)');
+      x.fillStyle=g; x.beginPath(); x.arc(gx,gy,r,0,7); x.fill();
+    }
+    for(var j=0;j<9000;j++){
+      var gv=90+(Math.random()*80|0);
+      x.fillStyle='rgba('+gv+','+gv+','+gv+','+(Math.random()*0.25)+')';
+      x.fillRect(Math.random()*S,Math.random()*S,Math.random()<.9?1:2,1);
+    }
+    for(var p=0;p<420;p++){
+      var px=Math.random()*S, py=Math.random()*S, pr=0.6+Math.random()*1.8;
+      x.fillStyle='rgba(40,40,40,0.55)';
+      x.beginPath(); x.arc(px,py,pr,0,7); x.fill();
+      x.fillStyle='rgba(215,215,215,0.35)';
+      x.beginPath(); x.arc(px-pr*0.5,py-pr*0.6,pr*0.6,0,7); x.fill();
+    }
+    var t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; return t;
+  }
+  function numberTexture(num,total){
+    var c=document.createElement('canvas'); c.width=c.height=256; var x=c.getContext('2d');
+    x.clearRect(0,0,256,256);
+    x.font='800 '+(String(num).length>1?148:178)+'px "Baloo 2", Arial, sans-serif';
+    x.textAlign='center'; x.textBaseline='middle';
+    // engraved look: a pale lip of light on the lower edge of the cut,
+    // then the dark ink settled into the groove on top
+    x.fillStyle='rgba(255,251,238,0.55)';
+    x.fillText(String(num),128,136);
+    x.fillStyle='rgba(52,38,20,0.92)';
+    x.fillText(String(num),128,131);
+    if((num===6||num===9)&&total>=9){
+      x.fillStyle='rgba(255,251,238,0.5)'; x.fillRect(80,224,96,14);
+      x.fillStyle='rgba(52,38,20,0.92)'; x.fillRect(80,220,96,14);
+    }
+    var t=new THREE.CanvasTexture(c); t.anisotropy=8; return t;
+  }
+  function addFaceNumbers(geo,totalFaces,isCoin){
+    if(!mesh) return;
+    var pos=geo.getAttribute('position'); var idx=geo.getIndex(); var tris=[];
+    function vAt(i){ return new THREE.Vector3().fromBufferAttribute(pos,i); }
+    if(idx){ for(var i=0;i<idx.count;i+=3) tris.push([idx.getX(i),idx.getX(i+1),idx.getX(i+2)]); }
+    else { for(var j=0;j<pos.count;j+=3) tris.push([j,j+1,j+2]); }
+    var clusters=[];
+    tris.forEach(function(tri){
+      var a=vAt(tri[0]), b=vAt(tri[1]), cc=vAt(tri[2]);
+      var normal=new THREE.Vector3().subVectors(b,a).cross(new THREE.Vector3().subVectors(cc,a));
+      if(normal.lengthSq()<1e-8) return; normal.normalize();
+      var centroid=new THREE.Vector3().add(a).add(b).add(cc).multiplyScalar(1/3);
+      var d=normal.dot(centroid), found=null;
+      for(var k=0;k<clusters.length;k++){ if(clusters[k].normal.dot(normal)>0.999 && Math.abs(clusters[k].d-d)<0.01){ found=clusters[k]; break; } }
+      if(!found){ found={normal:normal.clone(),d:d}; clusters.push(found); }
+    });
+    var use=clusters;
+    if(isCoin) use=clusters.filter(function(cl){ return Math.abs(cl.normal.y)>0.9; });
+    var size= totalFaces<=4?0.66 : totalFaces<=6?0.6 : totalFaces<=8?0.54 : totalFaces<=10?0.5 : totalFaces<=12?0.44 : 0.36;
+    if(isCoin) size=0.9;
+    // classic D6 arrangement: opposite faces add up to 7
+    var d6map={ '0,1,0':1, '0,-1,0':6, '0,0,1':2, '0,0,-1':5, '1,0,0':3, '-1,0,0':4 };
+    use.forEach(function(cl,i){
+      var num=i+1;
+      if(totalFaces===6 && use.length===6){
+        var key=Math.round(cl.normal.x)+','+Math.round(cl.normal.y)+','+Math.round(cl.normal.z);
+        if(d6map[key]) num=d6map[key];
+      }
+      var center=cl.normal.clone().multiplyScalar(cl.d);
+      var m=new THREE.Mesh(
+        new THREE.PlaneGeometry(size,size),
+        new THREE.MeshStandardMaterial({map:numberTexture(num,totalFaces),transparent:true,depthWrite:false,roughness:0.85,metalness:0})
+      );
+      m.position.copy(center).add(cl.normal.clone().multiplyScalar(0.015));
+      m.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1), cl.normal);
+      mesh.add(m);
+    });
+  }
+
+  function buildDie(n){
+    var info=shapeInfo(n);
+    if(!threeOK) return;
+    if(mesh){
+      scene.remove(mesh);
+      mesh.traverse(function(o){ if(o.geometry)o.geometry.dispose(); if(o.material){ if(o.material.map && o.material.map!==boneTex)o.material.map.dispose(); o.material.dispose(); } });
+      mesh=null; edges=null;
+    }
+    var geo=geometryFor(n);
+    if(!boneTex){ boneTex=makeBoneTexture(); boneBump=makeBoneBump(); }
+    var mat=new THREE.MeshStandardMaterial({map:boneTex,bumpMap:boneBump,bumpScale:0.35,roughnessMap:boneBump,color:0xfbf6e9,roughness:0.62,metalness:0.0,flatShading:true});
+    mesh=new THREE.Mesh(geo,mat);
+    mesh.rotation.set(targetRot.x,targetRot.y,targetRot.z);
+    scene.add(mesh);
+    var eg=new THREE.EdgesGeometry(geo,18);
+    edges=new THREE.LineSegments(eg,new THREE.LineBasicMaterial({color:0x6d5836,transparent:true,opacity:0.22}));
+    mesh.add(edges);
+    addFaceNumbers(geo, info.faces, info.key==='coin');
+  }
+  function initThree(){
+    if(!threeOK){ return; }
+    try{
+      scene=new THREE.Scene();
+      camera=new THREE.PerspectiveCamera(38,1,0.1,100); camera.position.set(0,0.6,5.2); camera.lookAt(0,0,0);
+      renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+      renderer.setSize(228,228); renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+      if(fallbackEl) fallbackEl.style.display='none';
+      wrap3d.appendChild(renderer.domElement);
+      scene.add(new THREE.HemisphereLight(0xfff6e0,0x8a7a5c,0.55));
+      scene.add(new THREE.AmbientLight(0xffffff,0.35));
+      var d1=new THREE.DirectionalLight(0xfff2dd,1.25); d1.position.set(3,5,4); scene.add(d1);
+      var d2=new THREE.DirectionalLight(0xf59e0b,0.4); d2.position.set(-4,-1,3); scene.add(d2);
+      var p=new THREE.PointLight(0x8b5cf6,0.45,20); p.position.set(-2,3,3); scene.add(p);
+      buildDie(effectiveSides());
+      animate();
+    }catch(e){ threeOK=false; if(fallbackEl) fallbackEl.style.display='grid'; }
+  }
+  function animate(){
+    requestAnimationFrame(animate);
+    if(!mesh||!renderer) return;
+    var t=(Date.now()-clockStart)/1000;
+    if(roll3d){
+      mesh.rotation.x+=vel.x; mesh.rotation.y+=vel.y; mesh.rotation.z+=vel.z;
+      vel.x*=0.992; vel.y*=0.992; vel.z*=0.992;
+      bounceT+=0.22;
+      mesh.position.y=Math.abs(Math.sin(bounceT))*rollAmp;
+      mesh.position.x=Math.sin(bounceT*0.7)*(rollAmp*0.3);
+      if(shadowEl){var sc=1-Math.abs(Math.sin(bounceT))*(rollAmp*0.6); shadowEl.style.width=(118*sc)+'px'; shadowEl.style.opacity=String(0.55+ (1-sc)*0.4);}
+    }else{
+      // idle gentle tumble + landed easing
+      mesh.rotation.y+=0.009;
+      mesh.rotation.x += ((targetRot.x + Math.sin(t*0.9)*0.08) - mesh.rotation.x)*0.06;
+      mesh.rotation.z += (targetRot.z - mesh.rotation.z)*0.06;
+      mesh.position.y=Math.sin(t*1.4)*0.05;
+      if(shadowEl){shadowEl.style.width='118px';shadowEl.style.opacity='1';}
+    }
+    renderer.render(scene,camera);
+  }
+
+  /* ---------- Existing controls / list / history ---------- */
+  function renderChips(){
+    diceRow.innerHTML='';
+    PRESETS.forEach(function(p){
+      var b=document.createElement('button');b.type='button';b.className='dice-chip'+((listItems.length<2&&sides===p)?' active':'');
+      b.innerHTML='D'+p+'<small>'+p+' options</small>';b.setAttribute('aria-pressed',(sides===p&&listItems.length<2)?'true':'false');
+      b.addEventListener('click',function(){setSides(p);customSides.value='';});
+      diceRow.appendChild(b);
+    });
+  }
+  function setSides(v){
+    v=Math.max(2,Math.min(100,Math.round(v)||6));sides=v;sidesRange.value=v;renderChips();
+    buildDie(effectiveSides());
+    if(listItems.length<2){resultLabel.textContent='Ready — D'+v; if(!rolling&&history.length===0){resultMain.textContent='Tap Roll to start'; resultSub.textContent=''; resultSub.className='result-sub';}}
+    updateListMeta();
+  }
+  function updateListMeta(){
+    if(listItems.length>=2){listCount.textContent=listItems.length+' options in your list — rolling D'+listItems.length; buildDie(listItems.length);}
+    else if(listItems.length===1){listCount.textContent='Add at least 2 options to use the list — rolling D'+sides+' for now.';}
+    else{listCount.textContent='No list yet — rolling a plain D'+sides;}
+  }
+  function renderList(){
+    picksList.innerHTML='';
+    listItems.forEach(function(item,idx){
+      var li=document.createElement('li');if(idx===lastWinner)li.className='winner';
+      li.innerHTML='<span class="n">'+(idx+1)+'</span><span></span>';li.lastChild.textContent=item;picksList.appendChild(li);
+    });
+    renderChips();updateListMeta();
+  }
+  function parseList(){
+    var raw=listInput.value.split('\n').map(function(l){return l.replace(/^\s*\d+[\.\)\:\-]\s*/,'').trim();}).filter(Boolean);
+    listItems=raw;lastWinner=-1;renderList();
+    if(listItems.length>=2) buildDie(listItems.length); else buildDie(sides);
+  }
+  function renderHistory(){
+    if(!history.length){historyEl.innerHTML='<span class="empty">Nothing rolled yet.</span>';return;}
+    historyEl.innerHTML='';history.slice(0,12).forEach(function(h){var c=document.createElement('span');c.className='h-chip';c.textContent=h.label;c.title='D'+h.sides;historyEl.appendChild(c);});
+  }
+
+  function roll(){
+    if(rolling)return;
+    rolling=true;lastWinner=-1;renderList();
+    var max=effectiveSides();
+    buildDie(max);
+    rollBtn.disabled=true;rollBtnText.textContent='Rolling…';
+    resultLabel.textContent='Rolling a D'+max;resultMain.textContent='…';resultSub.textContent='';resultSub.className='result-sub';
+    stage.classList.remove('landed','celebrate');stage.classList.add('rolling');
+    // start 3D tumble
+    var spd=reduced?0.45:1;
+    vel={x:(0.22+Math.random()*0.25)*(Math.random()<.5?-1:1)*spd, y:(0.28+Math.random()*0.28)*spd, z:(0.16+Math.random()*0.22)*(Math.random()<.5?-1:1)*spd};
+    rollAmp=reduced?0.13:0.42;
+    bounceT=0; roll3d=true;
+    var iv=setInterval(function(){showFace(randomInt(max));},70);
+    var finalVal=randomInt(max);
+    var duration=reduced?900:1350;
+    setTimeout(function(){
+      clearInterval(iv);rolling=false;roll3d=false;
+      if(mesh){mesh.position.set(0,0,0); mesh.rotation.set(targetRot.x,targetRot.y,targetRot.z);}
+      showFace(finalVal);
+      stage.classList.remove('rolling');stage.classList.add('landed','celebrate');
+      setTimeout(function(){stage.classList.remove('celebrate');},800);
+      var useList=listItems.length>=2;
+      resultLabel.textContent='You rolled a D'+max;
+      if(useList){
+        lastWinner=finalVal-1;
+        resultMain.innerHTML='Pick <em>#'+finalVal+'</em>';
+        resultSub.textContent=listItems[finalVal-1];
+        resultSub.className='result-sub is-winner';
+        renderList();
+      }else{
+        resultMain.innerHTML='You got <em>'+finalVal+'</em>';
+        resultSub.className='result-sub';
+        resultSub.textContent= max===6 ? 'Classic D6 roll.' : 'Pick number '+finalVal+' from your numbered list.';
+      }
+      history.unshift({value:finalVal,sides:max,label:useList?('#'+finalVal):String(finalVal)});
+      renderHistory();
+      rollBtn.disabled=false;rollBtnText.textContent='Roll again';
+      if(navigator.vibrate){try{navigator.vibrate(30);}catch(e){}}
+    },duration);
+  }
+
+  rollBtn.addEventListener('click',roll);
+  document.addEventListener('keydown',function(e){ if(e.code==='Space'&&!/INPUT|TEXTAREA/.test(document.activeElement.tagName)){e.preventDefault();roll();} });
+  sidesRange.addEventListener('input',function(){customSides.value=sidesRange.value;setSides(parseInt(sidesRange.value,10));});
+  customSides.addEventListener('change',function(){var v=parseInt(customSides.value,10);if(v>=2&&v<=100)setSides(v);});
+  customSides.addEventListener('input',function(){var v=parseInt(customSides.value,10);if(v>=2&&v<=100)setSides(v);});
+  listInput.addEventListener('input',parseList);
+  document.getElementById('clearList').addEventListener('click',function(){listInput.value='';parseList();listInput.focus();});
+
+  initThree();
+  setSides(6);
+  showFace(6);
+})();
+</script>
+</body>
+</html>
