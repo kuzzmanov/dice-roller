@@ -23,11 +23,11 @@ a{color:#8fd0ff}
 <div class="small" style="margin-top:8px"><a href="https://kuzzmanov.github.io/warframe-farm-finder/" target="_blank">Open full finder ↗</a></div></div>
 <div class="card"><h3>🎲 Mission roll</h3>
 <button onclick="roll()">Roll</button><div id="roll" class="small"></div>
-<div class="small" style="margin-top:8px">Reroll once if miserable. House rules.</div></div>
+<div class="small" id="mlist" style="margin-top:10px"></div><div class="small" style="margin-top:8px">Reroll once if miserable. House rules.</div></div>
 </div>
 <script>
 let missions=[];
-fetch('./missions.json',{cache:'no-store'}).then(r=>r.json()).then(m=>missions=m);
+fetch('./missions.json',{cache:'no-store'}).then(r=>r.json()).then(m=>{missions=m;document.getElementById('mlist').innerHTML=m.map((x,i)=>`<div>${i+1}. ${x.split(' — ')[0]}</div>`).join('');});
 function roll(){if(!missions.length)return;const n=Math.floor(Math.random()*missions.length);
  document.getElementById('roll').innerHTML='<b>'+(n+1)+'.</b> '+missions[n];}
 let index=null;
@@ -46,7 +46,7 @@ document.getElementById('q').addEventListener('input',async e=>{
  recs.filter(match).forEach(r=>{if(!byTitle[r.title]||(r.chance||0)>(byTitle[r.title].chance||0))byTitle[r.title]=r;});
  const hits=Object.values(byTitle).sort((a,b)=>(b.chance||0)-(a.chance||0)).slice(0,6);
  const hl=s=>s.replace(new RegExp('('+toks.join('|')+')','ig'),'<mark style="background:#ffd76a;color:#221a05;border-radius:3px;padding:0 2px">$1</mark>');
- box.innerHTML=hits.length?hits.map(r=>`<div style="display:flex;gap:10px;align-items:center">${r.image?`<img src="${r.image}" width="36" height="36" style="border-radius:8px;background:rgba(255,255,255,.06)">`:''}<div><b>${hl(r.title)}</b><br>${r.detail||''}</div></div>`).join(''):'No drops found for that.';
+ box.innerHTML=hits.length?hits.map(r=>`<div style="display:flex;gap:10px;align-items:center">${r.image?`<img src="${r.image}" width="36" height="36" style="border-radius:8px;background:rgba(255,255,255,.06)">`:''}<div><b>${hl(r.title)}</b><br>${(r.detail||'').split(' · ').map(s=>`<span class="chip" style="margin:2px 4px 2px 0">${s}</span>`).join('')}</div></div>`).join(''):'No drops found for that.';
 });
 async function ws(){
  try{
@@ -56,7 +56,7 @@ async function ws(){
   const alerts=(d.alerts||[]).slice(0,3).map(a=>`<div>🚨 ${a.mission?.type||''} — ${a.mission?.node||''}</div>`).join('');
   document.getElementById('ws').innerHTML=
     cyc('Earth',d.earthCycle)+cyc('Cetus',d.cetusCycle)+cyc('Vallis',d.vallisCycle)+cyc('Cambion',d.cambionCycle)+
-    alerts+(fiss?`<details><summary style="cursor:pointer;color:#ffd76a">🔥 Relic fissures</summary>${fiss}</details>`:'')+
+    (d.sortie?`<div>🎯 Sortie: <b>${d.sortie.boss||''}</b> · ${d.sortie.faction||''}</div>`:'')+(d.archonHunt?`<div>👑 Archon: <b>${d.archonHunt.boss||''}</b></div>`:'')+alerts+(fiss?`<details><summary style="cursor:pointer;color:#ffd76a">🔥 Relic fissures</summary>${fiss}</details>`:'')+
     `<div style="margin-top:6px"><a href="https://hub.warframestat.us" target="_blank">Full hub ↗</a></div>`;
  }catch(e){document.getElementById('ws').textContent='Worldstate unavailable right now.';}
 }
