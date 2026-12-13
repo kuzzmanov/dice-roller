@@ -1,11 +1,11 @@
 <!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Warframe quick use</title>
 <style>
-body{margin:0;font-family:system-ui,sans-serif;background:linear-gradient(160deg,#10131d,#171426);color:#eef0f8;padding:16px;font-size:16px}
+body{margin:0;font-family:system-ui,sans-serif;background:linear-gradient(160deg,#10131d,#171426);color:#eef0f8;padding:16px;font-size:17px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
 .card{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:16px;backdrop-filter:blur(4px)}
 h3{margin:0 0 10px;font-size:17px;letter-spacing:.3px}
-.small{font-size:14.5px;color:#c3c8dc;line-height:1.75}
+.small{font-size:15.5px;color:#c3c8dc;line-height:1.75}
 b{color:#ffd76a}
 button{background:linear-gradient(120deg,#ffd76a,#ffb84d);border:0;border-radius:10px;padding:10px 16px;font-weight:800;font-size:15px;cursor:pointer;color:#221a05}
 button:hover{filter:brightness(1.08)}
@@ -39,9 +39,14 @@ document.getElementById('q').addEventListener('input',async e=>{
  if(q.length<3){box.textContent='Type to search drop locations.';return;}
  box.textContent='Searching…';
  const recs=await loadIndex();
- const hits=recs.filter(r=>r.title.toLowerCase().includes(q))
-   .sort((a,b)=>(b.chance||0)-(a.chance||0)).slice(0,6);
- box.innerHTML=hits.length?hits.map(r=>`<div><b>${r.title}</b><br>${r.detail||''}</div>`).join(''):'No drops found for that.';
+ const toks=q.split(/\s+/);
+ const match=r=>{const words=r.title.toLowerCase().split(/[^a-z0-9]+/);
+   return toks.every(tok=>words.some(w=>w.startsWith(tok)));};
+ const byTitle={};
+ recs.filter(match).forEach(r=>{if(!byTitle[r.title]||(r.chance||0)>(byTitle[r.title].chance||0))byTitle[r.title]=r;});
+ const hits=Object.values(byTitle).sort((a,b)=>(b.chance||0)-(a.chance||0)).slice(0,6);
+ const hl=s=>s.replace(new RegExp('('+toks.join('|')+')','ig'),'<mark style="background:#ffd76a;color:#221a05;border-radius:3px;padding:0 2px">$1</mark>');
+ box.innerHTML=hits.length?hits.map(r=>`<div style="display:flex;gap:10px;align-items:center">${r.image?`<img src="${r.image}" width="36" height="36" style="border-radius:8px;background:rgba(255,255,255,.06)">`:''}<div><b>${hl(r.title)}</b><br>${r.detail||''}</div></div>`).join(''):'No drops found for that.';
 });
 async function ws(){
  try{
@@ -51,7 +56,7 @@ async function ws(){
   const alerts=(d.alerts||[]).slice(0,3).map(a=>`<div>🚨 ${a.mission?.type||''} — ${a.mission?.node||''}</div>`).join('');
   document.getElementById('ws').innerHTML=
     cyc('Earth',d.earthCycle)+cyc('Cetus',d.cetusCycle)+cyc('Vallis',d.vallisCycle)+cyc('Cambion',d.cambionCycle)+
-    alerts+fiss+
+    alerts+(fiss?`<details><summary style="cursor:pointer;color:#ffd76a">🔥 Relic fissures</summary>${fiss}</details>`:'')+
     `<div style="margin-top:6px"><a href="https://hub.warframestat.us" target="_blank">Full hub ↗</a></div>`;
  }catch(e){document.getElementById('ws').textContent='Worldstate unavailable right now.';}
 }
