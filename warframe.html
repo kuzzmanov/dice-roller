@@ -1,35 +1,57 @@
 <!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Warframe quick use</title>
 <style>
-body{margin:0;font-family:system-ui,sans-serif;background:#14161c;color:#e8eaf2;padding:12px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
-.card{background:#1d2029;border:1px solid #2c3040;border-radius:12px;padding:12px}
-h3{margin:0 0 8px;font-size:14px} .small{font-size:12px;color:#a7adc2;line-height:1.6}
-b{color:#ffd76a} button{background:#ffd76a;border:0;border-radius:8px;padding:7px 12px;font-weight:700;cursor:pointer}
-input{width:100%;box-sizing:border-box;background:#14161c;color:#e8eaf2;border:1px solid #2c3040;border-radius:8px;padding:8px;margin-bottom:8px}
-a{color:#8fd0ff} #roll{font-size:15px;margin-top:8px}
+body{margin:0;font-family:system-ui,sans-serif;background:linear-gradient(160deg,#10131d,#171426);color:#eef0f8;padding:16px;font-size:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.card{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:16px;backdrop-filter:blur(4px)}
+h3{margin:0 0 10px;font-size:17px;letter-spacing:.3px}
+.small{font-size:14.5px;color:#c3c8dc;line-height:1.75}
+b{color:#ffd76a}
+button{background:linear-gradient(120deg,#ffd76a,#ffb84d);border:0;border-radius:10px;padding:10px 16px;font-weight:800;font-size:15px;cursor:pointer;color:#221a05}
+button:hover{filter:brightness(1.08)}
+input{width:100%;box-sizing:border-box;background:rgba(0,0,0,.35);color:#eef0f8;border:1px solid rgba(255,255,255,.18);border-radius:10px;padding:11px 12px;margin-bottom:10px;font-size:15px}
+a{color:#8fd0ff}
+#roll{font-size:17px;margin-top:10px}
+#results div{padding:6px 0;border-bottom:1px solid rgba(255,255,255,.07)}
+.chip{display:inline-block;background:rgba(255,215,106,.14);color:#ffd76a;border-radius:999px;padding:2px 9px;font-size:12.5px;margin-left:6px}
 </style></head><body>
 <div class="grid">
-<div class="card"><h3>⚡ Worldstate — live</h3><div class="small" id="ws">Loading…</div></div>
+<div class="card"><h3>⚡ Worldstate <span class="chip">live</span></h3><div class="small" id="ws">Loading…</div></div>
 <div class="card"><h3>🧭 Farm Finder</h3>
-<input id="q" placeholder="Search a drop…">
-<button onclick="window.open('https://kuzzmanov.github.io/warframe-farm-finder/','_blank')">Open finder</button>
-<div class="small" style="margin-top:8px">Full tool, one click.</div></div>
+<input id="q" placeholder="Search a drop — e.g. Condition Overload">
+<div class="small" id="results">Type to search drop locations.</div>
+<div class="small" style="margin-top:8px"><a href="https://kuzzmanov.github.io/warframe-farm-finder/" target="_blank">Open full finder ↗</a></div></div>
 <div class="card"><h3>🎲 Mission roll</h3>
-<button onclick="roll()">Roll 1–12</button><div id="roll" class="small"></div></div>
+<button onclick="roll()">Roll</button><div id="roll" class="small"></div>
+<div class="small" style="margin-top:8px">Reroll once if miserable. House rules.</div></div>
 </div>
 <script>
-const missions=["Capture speedrun","Exterminate","Defense","Survival","Spy","Rescue","Sabotage","Mobile Defense","Interception","Excavation","Disruption","Wildcard (loser picks)"];
-function roll(){const n=Math.floor(Math.random()*12);document.getElementById('roll').innerHTML='<b>'+(n+1)+'.</b> '+missions[n];}
+let missions=[];
+fetch('./missions.json',{cache:'no-store'}).then(r=>r.json()).then(m=>missions=m);
+function roll(){if(!missions.length)return;const n=Math.floor(Math.random()*missions.length);
+ document.getElementById('roll').innerHTML='<b>'+(n+1)+'.</b> '+missions[n];}
+let index=null;
+async function loadIndex(){if(index)return index;
+ const d=await (await fetch('https://kuzzmanov.github.io/warframe-farm-finder/data/search-index.json')).json();
+ index=d.records||[];return index;}
+document.getElementById('q').addEventListener('input',async e=>{
+ const q=e.target.value.trim().toLowerCase();const box=document.getElementById('results');
+ if(q.length<3){box.textContent='Type to search drop locations.';return;}
+ box.textContent='Searching…';
+ const recs=await loadIndex();
+ const hits=recs.filter(r=>r.title.toLowerCase().includes(q))
+   .sort((a,b)=>(b.chance||0)-(a.chance||0)).slice(0,6);
+ box.innerHTML=hits.length?hits.map(r=>`<div><b>${r.title}</b><br>${r.detail||''}</div>`).join(''):'No drops found for that.';
+});
 async function ws(){
  try{
   const d=await (await fetch('https://api.warframestat.us/pc')).json();
-  const cyc=(n,o)=>o?`<div>${n}: <b>${o.state||''}</b> ${o.timeLeft?'· '+o.timeLeft:''}</div>`:'';
+  const cyc=(n,o)=>o?`<div>${n}: <b>${o.state||''}</b>${o.timeLeft?' · '+o.timeLeft:''}</div>`:'';
   const fiss=(d.fissures||[]).filter(f=>!f.isStorm).slice(0,4).map(f=>`<div>🔥 ${f.tier} ${f.missionType} — ${f.node}</div>`).join('');
   const alerts=(d.alerts||[]).slice(0,3).map(a=>`<div>🚨 ${a.mission?.type||''} — ${a.mission?.node||''}</div>`).join('');
   document.getElementById('ws').innerHTML=
     cyc('Earth',d.earthCycle)+cyc('Cetus',d.cetusCycle)+cyc('Vallis',d.vallisCycle)+cyc('Cambion',d.cambionCycle)+
-    (alerts||'')+(fiss||'')+
+    alerts+fiss+
     `<div style="margin-top:6px"><a href="https://hub.warframestat.us" target="_blank">Full hub ↗</a></div>`;
  }catch(e){document.getElementById('ws').textContent='Worldstate unavailable right now.';}
 }
